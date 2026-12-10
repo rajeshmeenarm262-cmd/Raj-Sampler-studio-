@@ -40,7 +40,15 @@ jobs:
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found project: $PROJECT_DIR"
-
+      - name: Fix stopAll Error
+        run: |
+          python3 - <<'PY'
+          import os, re
+          p = os.environ["PROJECT_DIR"] + "/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt"
+          lines = open(p).readlines()
+          lines[168] = re.sub(r'\bstopAll\b(?!\s*\()', 'stopAll()', lines[168])
+          open(p, 'w').writelines(lines)
+          PY
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
 
