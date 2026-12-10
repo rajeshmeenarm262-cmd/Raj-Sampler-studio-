@@ -26,8 +26,27 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract Project
+        run: unzip -q RAJ_SAMPLER_Android_Starter.zip -d source
+
+      - name: Fix Java Kotlin Compatibility
         run: |
-          unzip -q RAJ_SAMPLER_Android_Starter.zip -d source
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace(
+              "    compileSdk = 35",
+              """    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              compileSdk = 35"""
+          )
+          p.write_text(s)
+          PY
 
       - name: Build APK
         run: gradle -p source assembleDebug
