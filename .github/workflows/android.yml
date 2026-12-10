@@ -32,7 +32,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/build.gradle.kts")
+          p = Path("source/app/build.gradle.kts")
           s = p.read_text()
           s = s.replace(
               "    compileSdk = 35",
