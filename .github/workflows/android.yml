@@ -26,7 +26,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract Project
-        run: unzip -q RAJ_SAMPLER_v0.5.0_Source.zip -d 
+        run: unzip -q RAJ_SAMPLER_v0.5.0_Source.zip -d .
 
       - name: Fix Java Kotlin Compatibility
         run: |
