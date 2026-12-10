@@ -28,26 +28,10 @@ jobs:
       - name: Extract Project
         run: unzip -q RAJ_SAMPLER_v0.5.0_Source-1.zip
 
-      - name: Fix Java Kotlin Compatibility
+      - 
+      - name: Show Project Files
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("source/app/build.gradle.kts")
-          s = p.read_text()
-          s = s.replace(
-              "    compileSdk = 35",
-              """    compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-              compileSdk = 35"""
-          )
-          p.write_text(s)
-          PY
-
+          find source -maxdepth 4 -type f | head -100
       - name: Build APK
         run: gradle -p source assembleDebug
 
