@@ -27,7 +27,7 @@ jobs:
       - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -q RAJ_SAMPLER_v0.7.0_Source(1).zip -d extracted
+          unzip -q RAJ_SAMPLER_v0.7.0_Source(1).zip -d
 
       - name: Find Android Project
         run: |
