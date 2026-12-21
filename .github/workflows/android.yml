@@ -8,52 +8,56 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
+      - name: Check signing secrets
+        env:
+          RAJ_KEYSTORE_BASE64: ${{ secrets.RAJ_KEYSTORE_BASE64 }}
+          RAJ_KEY_ALIAS: ${{ secrets.RAJ_KEY_ALIAS }}
+          RAJ_KEYSTORE_PASSWORD: ${{ secrets.RAJ_KEYSTORE_PASSWORD }}
+          RAJ_KEY_PASSWORD: ${{ secrets.RAJ_KEY_PASSWORD }}
+        run: |
+          test -n "$RAJ_KEYSTORE_BASE64" || (echo "Missing RAJ_KEYSTORE_BASE64 secret" && exit 1)
+          test -n "$RAJ_KEY_ALIAS" || (echo "Missing RAJ_KEY_ALIAS secret" && exit 1)
+          test -n "$RAJ_KEYSTORE_PASSWORD" || (echo "Missing RAJ_KEYSTORE_PASSWORD secret" && exit 1)
+          test -n "$RAJ_KEY_PASSWORD" || (echo "Missing RAJ_KEY_PASSWORD secret" && exit 1)
       - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -q RAJ_SAMPLER_v0.9.46_Source.zip -d extracted 
-
-      - name: Find Android Project
-        run: |
+          unzip -q RAJ_SAMPLER_v0.9.47_Source.zip -d extracted
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "Android Gradle project settings file not found in ZIP"
-            find extracted -maxdepth 5 -type f | head -100
-            exit 1
-          fi
+          if [ -z "$PROJECT_FILE" ]; then echo "Gradle settings file not found"; exit 1; fi
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
-      - name: Fix stopAll Error
+      - name: Prepare release signing key
+        env:
+          RAJ_KEYSTORE_BASE64: ${{ secrets.RAJ_KEYSTORE_BASE64 }}
+          RAJ_KEY_ALIAS: ${{ secrets.RAJ_KEY_ALIAS }}
+          RAJ_KEYSTORE_PASSWORD: ${{ secrets.RAJ_KEYSTORE_PASSWORD }}
+          RAJ_KEY_PASSWORD: ${{ secrets.RAJ_KEY_PASSWORD }}
         run: |
-          python3 - <<'PY'
-          import os, re
-          p = os.environ["PROJECT_DIR"] + "/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt"
-          lines = open(p).readlines()
-          lines[168] = re.sub(r'\bstopAll\b(?!\s*\()', 'stopAll()', lines[168])
-          open(p, 'w').writelines(lines)
-          PY
-      - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
-
-      - name: Upload APK
+          echo "$RAJ_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/raj-sampler-release.jks"
+          echo "RAJ_KEYSTORE_FILE=$RUNNER_TEMP/raj-sampler-release.jks" >> "$GITHUB_ENV"
+          echo "RAJ_KEY_ALIAS=$RAJ_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "RAJ_KEYSTORE_PASSWORD=$RAJ_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "RAJ_KEY_PASSWORD=$RAJ_KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build APKs
+        run: gradle -p "$PROJECT_DIR" assembleDebug assembleRelease
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: RAJ-SAMPLER-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: RAJ-SAMPLER-APKS
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/app-release.apk
+            
