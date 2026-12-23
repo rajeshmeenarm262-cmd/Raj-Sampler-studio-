@@ -105,7 +105,7 @@ export default {
           .replace(/^Bearer\s+/i, "");
 
       const isAdmin = Boolean(env.ADMIN_TOKEN) &&
-        token === env.ADMIN_TOKEN;
+        token.trim() === env.ADMIN_TOKEN.trim();
 
       if (path === "/admin/licenses") {
         if (!isAdmin) return reply({ error: "Unauthorized" }, 401);
