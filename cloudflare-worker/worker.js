@@ -96,7 +96,7 @@ export default {
 
       if (path === "/admin/revoke") {
         if (!body.licenseId) return reply({ error: "License ID required" }, 400);
-        const result = await env.DB.prepare("UPDATE licenses SET status='REVOKED' WHERE id=?").bind(body.licenseId).run();
+        const result = await env.DB.prepare("UPDATE licenses SET status='REVOKED' WHERE id=?").bind(body.licenseId).run();await env.DB.prepare("UPDATE license_devices SET status='REVOKED' WHERE license_id=?").bind(body.licenseId).run();
         return result.meta.changes ? reply({ success: true }) : reply({ error: "License not found" }, 404);
       }
 
@@ -154,7 +154,7 @@ export default {
         if (license.status === "REVOKED") return reply({ valid: false, error: "License revoked" }, 403);
 
         if (path === "/activate" && license.status === "INACTIVE") {
-          const alreadyUsed = await env.DB.prepare("SELECT id FROM license_devices WHERE device_id_hash=? AND status='ACTIVE'").bind(deviceHash).first();
+          const alreadyUsed = await env.DB.prepare("SELECT d.id FROM license_devices d JOIN licenses l ON l.id=d.license_id WHERE d.device_id_hash=? AND d.status='ACTIVE' AND l.status='ACTIVE'").bind(deviceHash).first();
           if (alreadyUsed) return reply({ error: "This phone already has a license" }, 403);
           const now = new Date();
           const startsAt = license.starts_at || now.toISOString();
