@@ -83,7 +83,11 @@ async function signedLicense(env, license, deviceHash, now) {
     { name: "Ed25519" }, key, message
   );
 
-  return { payload, signature: toBase64(signature) };
+  return {
+  payload,
+  signedPayload: toBase64(message),
+  signature: toBase64(signature)
+};
 }
 
 export default {
