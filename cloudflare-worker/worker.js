@@ -1,4 +1,3 @@
-
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -16,9 +15,9 @@ function reply(data, status = 200) {
   });
 }
 
-async function hash(value) {
-  const data = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", data);
+async function sha256(value) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)]
     .map(b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -26,8 +25,7 @@ async function hash(value) {
 function makeKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(20));
   return "RAJ-" + [...bytes]
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("").toUpperCase();
+    .map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
 function expiryDate(plan) {
@@ -38,16 +36,16 @@ function expiryDate(plan) {
 }
 
 function toBase64(bytes) {
-  let result = "";
-  for (const b of new Uint8Array(bytes)) {
-    result += String.fromCharCode(b);
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) {
+    binary += String.fromCharCode(byte);
   }
-  return btoa(result);
+  return btoa(binary);
 }
 
 async function signedLicense(env, license, deviceHash, now) {
   if (!env.LICENSE_PRIVATE_KEY) {
-    throw new Error("LICENSE_PRIVATE_KEY secret missing");
+    throw new Error("LICENSE_PRIVATE_KEY secret is missing");
   }
 
   const issuedAt = now.toISOString();
@@ -62,8 +60,7 @@ async function signedLicense(env, license, deviceHash, now) {
     serverTime: issuedAt,
     expiresAt: license.expires_at || null,
     offlineUntil: new Date(now.getTime() + OFFLINE_DAYS * DAY).toISOString(),
-    graceUntil: new Date(now.getTime() +
-      (OFFLINE_DAYS + GRACE_DAYS) * DAY).toISOString()
+    graceUntil: new Date(now.getTime() + (OFFLINE_DAYS + GRACE_DAYS) * DAY).toISOString()
   };
 
   const keyBytes = Uint8Array.from(
@@ -71,11 +68,7 @@ async function signedLicense(env, license, deviceHash, now) {
   );
 
   const key = await crypto.subtle.importKey(
-    "pkcs8",
-    keyBytes,
-    { name: "Ed25519" },
-    false,
-    ["sign"]
+    "pkcs8", keyBytes, { name: "Ed25519" }, false, ["sign"]
   );
 
   const message = new TextEncoder().encode(JSON.stringify(payload));
@@ -84,10 +77,10 @@ async function signedLicense(env, license, deviceHash, now) {
   );
 
   return {
-  payload,
-  signedPayload: toBase64(message),
-  signature: toBase64(signature)
-};
+    payload,
+    signedPayload: toBase64(message),
+    signature: toBase64(signature)
+  };
 }
 
 export default {
@@ -101,16 +94,39 @@ export default {
         return reply({ error: "POST method required" }, 405);
       }
 
-      const path = new URL(request.url).pathname;
+      const url = new URL(request.url);
+      const path = url.pathname;
       const body = await request.json();
 
-      const token = request.headers.get("X-Admin-Token") ||
+      const suppliedToken =
+        request.headers.get("X-Admin-Token") ||
         (request.headers.get("Authorization") || "")
           .replace(/^Bearer\s+/i, "");
 
-      const isAdmin = Boolean(env.ADMIN_TOKEN) &&
-        token.trim() === env.ADMIN_TOKEN.trim();
+      const isAdmin =
+        Boolean(env.ADMIN_TOKEN) &&
+        suppliedToken.trim() === env.ADMIN_TOKEN.trim();
 
+      // ADMIN: LIST LICENSES
+      if (path === "/admin/list") {
+        if (!isAdmin) return reply({ error: "Unauthorized" }, 401);
+
+        const rows = await env.DB.prepare(`
+          SELECT
+            l.id, l.customer_name, l.customer_phone,
+            l.plan, l.status, l.starts_at, l.expires_at, l.notes,
+            (SELECT COUNT(*) FROM license_devices d
+             WHERE d.license_id=l.id AND d.status='ACTIVE') AS active_devices,
+            (SELECT MAX(v.verified_at) FROM license_verifications v
+             WHERE v.license_id=l.id) AS last_verified_at
+          FROM licenses l
+          ORDER BY l.rowid DESC LIMIT 500
+        `).all();
+
+        return reply({ success: true, licenses: rows.results || [] });
+      }
+
+      // ADMIN: CREATE LICENSE
       if (path === "/admin/licenses") {
         if (!isAdmin) return reply({ error: "Unauthorized" }, 401);
 
@@ -125,12 +141,12 @@ export default {
 
         await env.DB.prepare(`
           INSERT INTO licenses
-          (id, license_key_hash, customer_name, customer_phone, plan, status, notes)
+          (id, license_key_hash, customer_name, customer_phone,
+           plan, status, notes)
           VALUES (?, ?, ?, ?, ?, 'INACTIVE', ?)
         `).bind(
-          id, await hash(licenseKey),
-          customerName || null,
-          customerPhone || null,
+          id, await sha256(licenseKey),
+          customerName || null, customerPhone || null,
           plan, notes || null
         ).run();
 
@@ -142,24 +158,36 @@ export default {
         });
       }
 
+      // ADMIN: REVOKE LICENSE
       if (path === "/admin/revoke") {
         if (!isAdmin) return reply({ error: "Unauthorized" }, 401);
 
-        const result = await env.DB.prepare(
-          "UPDATE licenses SET status='REVOKED' WHERE license_key_hash=?"
-        ).bind(await hash(body.licenseKey || "")).run();
+        const result = body.licenseId
+          ? await env.DB.prepare(
+              "UPDATE licenses SET status='REVOKED' WHERE id=?"
+            ).bind(body.licenseId).run()
+          : await env.DB.prepare(
+              "UPDATE licenses SET status='REVOKED' WHERE license_key_hash=?"
+            ).bind(await sha256(body.licenseKey || "")).run();
 
         return reply({ success: result.meta.changes > 0 });
       }
 
+      // ADMIN: RESET DEVICE
       if (path === "/admin/reset-device") {
         if (!isAdmin) return reply({ error: "Unauthorized" }, 401);
 
-        const license = await env.DB.prepare(
-          "SELECT id FROM licenses WHERE license_key_hash=?"
-        ).bind(await hash(body.licenseKey || "")).first();
+        const license = body.licenseId
+          ? await env.DB.prepare(
+              "SELECT id FROM licenses WHERE id=?"
+            ).bind(body.licenseId).first()
+          : await env.DB.prepare(
+              "SELECT id FROM licenses WHERE license_key_hash=?"
+            ).bind(await sha256(body.licenseKey || "")).first();
 
-        if (!license) return reply({ error: "License not found" }, 404);
+        if (!license) {
+          return reply({ error: "License not found" }, 404);
+        }
 
         await env.DB.prepare(
           "DELETE FROM license_devices WHERE license_id=?"
@@ -172,6 +200,7 @@ export default {
         return reply({ success: true, message: "Device reset" });
       }
 
+      // CUSTOMER: ACTIVATE / VERIFY
       if (path === "/activate" || path === "/verify") {
         const { licenseKey, deviceId } = body;
 
@@ -179,8 +208,8 @@ export default {
           return reply({ error: "License key and device ID required" }, 400);
         }
 
-        const keyHash = await hash(licenseKey);
-        const deviceHash = await hash(deviceId);
+        const keyHash = await sha256(licenseKey);
+        const deviceHash = await sha256(deviceId);
 
         const license = await env.DB.prepare(
           "SELECT * FROM licenses WHERE license_key_hash=?"
@@ -195,16 +224,17 @@ export default {
         }
 
         if (path === "/activate" && license.status === "INACTIVE") {
-          const used = await env.DB.prepare(
-            "SELECT id FROM license_devices WHERE device_id_hash=? AND status='ACTIVE'"
-          ).bind(deviceHash).first();
+          const alreadyUsed = await env.DB.prepare(`
+            SELECT id FROM license_devices
+            WHERE device_id_hash=? AND status='ACTIVE'
+          `).bind(deviceHash).first();
 
-          if (used) {
+          if (alreadyUsed) {
             return reply({ error: "This phone already has a license" }, 403);
           }
 
           const now = new Date();
-          const expires = expiryDate(license.plan);
+          const expiresAt = expiryDate(license.plan);
 
           await env.DB.prepare(`
             INSERT INTO license_devices
@@ -214,20 +244,21 @@ export default {
             crypto.randomUUID(), license.id, deviceHash
           ).run();
 
-          await env.DB.prepare(
-            "UPDATE licenses SET status='ACTIVE', starts_at=?, expires_at=? WHERE id=?"
-          ).bind(now.toISOString(), expires, license.id).run();
+          await env.DB.prepare(`
+            UPDATE licenses
+            SET status='ACTIVE', starts_at=?, expires_at=?
+            WHERE id=?
+          `).bind(now.toISOString(), expiresAt, license.id).run();
 
           license.status = "ACTIVE";
-          license.expires_at = expires;
+          license.expires_at = expiresAt;
         }
 
         if (license.status !== "ACTIVE") {
           return reply({ valid: false, error: "License inactive" }, 403);
         }
 
-        if (license.expires_at &&
-            Date.now() >= Date.parse(license.expires_at)) {
+        if (license.expires_at && Date.now() >= Date.parse(license.expires_at)) {
           return reply({ valid: false, error: "License expired" }, 403);
         }
 
@@ -239,7 +270,7 @@ export default {
         if (!device) {
           return reply({
             valid: false,
-            error: "Device not authorized"
+            error: "Device not authorized or license belongs to another phone"
           }, 403);
         }
 
@@ -258,9 +289,7 @@ export default {
           now.toISOString(), deviceHash
         ).run();
 
-        const signed = await signedLicense(
-          env, license, deviceHash, now
-        );
+        const signed = await signedLicense(env, license, deviceHash, now);
 
         return reply({ valid: true, ...signed });
       }
