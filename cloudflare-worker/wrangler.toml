@@ -1,0 +1,8 @@
+name = "raj-sampler-license"
+main = "worker.js"
+compatibility_date = "2026-12-23"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "raj-sampler-license-db"
+database_id = "d7bdf079-6b1a-4e1d-b181-f75f5797fcb9"
