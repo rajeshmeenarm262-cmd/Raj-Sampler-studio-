@@ -151,12 +151,7 @@ export default {
             new_expires_at TEXT,
             renewed_at TEXT NOT NULL
           )
-        `).run();
-
-        await env.DB.prepare(
-          "DROP TRIGGER IF EXISTS trg_license_renewal_history"
-        ).run();
-
+        `).run()
         await env.DB.prepare(`
           CREATE TRIGGER IF NOT EXISTS trg_license_renewal_history_v2
           AFTER UPDATE OF plan, expires_at ON licenses
