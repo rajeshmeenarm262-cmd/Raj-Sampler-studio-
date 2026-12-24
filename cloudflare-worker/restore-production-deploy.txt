@@ -1,0 +1,1 @@
+Trigger a fresh production deployment from the verified main-branch worker.js. This file is not used by Wrangler.
