@@ -1,0 +1,55 @@
+name: Build RAJ SAMPLER Device Binding TEST APK
+
+on:
+  push:
+    branches:
+      - device-binding-test
+    paths:
+      - "RAJ_SAMPLER_v0.9.53_TEST_Source.zip"
+      - ".github/workflows/device-binding-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout TEST branch
+        uses: actions/checkout@v4
+        with:
+          ref: device-binding-test
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extract TEST source
+        run: |
+          mkdir -p extracted
+          unzip -q RAJ_SAMPLER_v0.9.53_TEST_Source.zip -d extracted
+          test -f extracted/src/settings.gradle.kts
+          test -f extracted/src/app/build.gradle.kts
+          grep -q 'applicationId = "com.rajesh.rajsampler.test"' extracted/src/app/build.gradle.kts
+          grep -q 'raj-sampler-test.rajeshmeena-rm262.workers.dev' extracted/src/app/src/main/java/com/rajesh/rajsampler/LicenseApi.kt
+
+      - name: Build TEST debug APK
+        run: gradle -p extracted/src assembleDebug
+
+      - name: Verify TEST APK exists
+        run: test -f extracted/src/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload TEST APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAJ-SAMPLER-DEVICE-BINDING-TEST-APK
+          path: extracted/src/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
