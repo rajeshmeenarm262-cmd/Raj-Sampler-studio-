@@ -86,7 +86,10 @@ export default {
       if (path === "/admin/renew") {
         const { licenseId, plan } = body;
 
-        if (!licenseId) return reply({ error: "License ID required" }, 400);
+        if (!licenseId) {
+          return reply({ error: "License ID required" }, 400);
+        }
+
         if (!["6_MONTHS", "YEARLY", "LIFETIME"].includes(plan)) {
           return reply({ error: "Invalid renewal plan" }, 400);
         }
@@ -95,27 +98,43 @@ export default {
           "SELECT id, plan, status, expires_at FROM licenses WHERE id=?"
         ).bind(licenseId).first();
 
-        if (!license) return reply({ error: "License not found" }, 404);
+        if (!license) {
+          return reply({ error: "License not found" }, 404);
+        }
+
         if (license.status !== "ACTIVE") {
-          return reply({ error: "Only active licenses can be renewed" }, 409);
+          return reply({
+            error: "Only active licenses can be renewed"
+          }, 409);
         }
 
         const now = new Date();
         const oldExpiry = license.expires_at || null;
+
         const base = oldExpiry && Date.parse(oldExpiry) > now.getTime()
-          ? new Date(oldExpiry) : now;
+          ? new Date(oldExpiry)
+          : now;
 
         let newExpiry = null;
 
         if (plan !== "LIFETIME") {
           const months = plan === "6_MONTHS" ? 6 : 12;
           const day = base.getUTCDate();
+
           const target = new Date(Date.UTC(
-            base.getUTCFullYear(), base.getUTCMonth() + months, 1,
-            base.getUTCHours(), base.getUTCMinutes(), base.getUTCSeconds()
+            base.getUTCFullYear(),
+            base.getUTCMonth() + months,
+            1,
+            base.getUTCHours(),
+            base.getUTCMinutes(),
+            base.getUTCSeconds(),
+            base.getUTCMilliseconds()
           ));
+
           const lastDay = new Date(Date.UTC(
-            target.getUTCFullYear(), target.getUTCMonth() + 1, 0
+            target.getUTCFullYear(),
+            target.getUTCMonth() + 1,
+            0
           )).getUTCDate();
 
           target.setUTCDate(Math.min(day, lastDay));
@@ -134,22 +153,57 @@ export default {
           )
         `).run();
 
-        const renewalId = crypto.randomUUID();
+        await env.DB.prepare(
+          "DROP TRIGGER IF EXISTS trg_license_renewal_history"
+        ).run();
 
-        await env.DB.batch([
-          env.DB.prepare(
-            "UPDATE licenses SET plan=?, expires_at=? WHERE id=? AND status='ACTIVE'"
-          ).bind(plan, newExpiry, licenseId),
+        await env.DB.prepare(`
+          CREATE TRIGGER IF NOT EXISTS trg_license_renewal_history_v2
+          AFTER UPDATE OF plan, expires_at ON licenses
+          WHEN OLD.status='ACTIVE'
+            AND NEW.status='ACTIVE'
+          BEGIN
+            INSERT INTO license_renewals (
+              id,
+              license_id,
+              old_plan,
+              new_plan,
+              old_expires_at,
+              new_expires_at,
+              renewed_at
+            )
+            VALUES (
+              lower(hex(randomblob(16))),
+              OLD.id,
+              OLD.plan,
+              NEW.plan,
+              OLD.expires_at,
+              NEW.expires_at,
+              strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            );
+          END;
+        `).run();
 
-          env.DB.prepare(`
-            INSERT INTO license_renewals
-            (id, license_id, old_plan, new_plan, old_expires_at, new_expires_at, renewed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-          `).bind(
-            renewalId, licenseId, license.plan, plan,
-            oldExpiry, newExpiry, now.toISOString()
-          )
-        ]);
+        const updateResult = await env.DB.prepare(
+          `UPDATE licenses
+           SET plan=?, expires_at=?
+           WHERE id=?
+             AND status='ACTIVE'
+             AND plan IS ?
+             AND expires_at IS ?`
+        ).bind(
+          plan,
+          newExpiry,
+          licenseId,
+          license.plan,
+          oldExpiry
+        ).run();
+
+        if (!updateResult.meta || updateResult.meta.changes !== 1) {
+          return reply({
+            error: "License changed during renewal. Refresh and try again."
+          }, 409);
+        }
 
         return reply({
           success: true,
@@ -158,6 +212,7 @@ export default {
           expiresAt: newExpiry
         });
       }
+      
             if (path === "/admin/renewal-history") {
         if (!body.licenseId) {
           return reply({ error: "License ID required" }, 400);
