@@ -72,7 +72,34 @@ export default {
           FROM licenses l ORDER BY l.created_at DESC`).all();
         return reply({ success: true, licenses: result.results || [] });
       }
+      if (path === "/admin/diagnose-key") {
+        if (typeof body.licenseKey !== "string" || !body.licenseKey.length) {
+          return reply({ success: false, error: "License key required" }, 400);
+        }
 
+        const exactHash = await sha256(body.licenseKey);
+        const trimmedHash = await sha256(body.licenseKey.trim());
+
+        const exact = await env.DB.prepare(
+          "SELECT customer_name, status, plan FROM licenses WHERE license_key_hash=?"
+        ).bind(exactHash).first();
+
+        const trimmed = exact ? null : await env.DB.prepare(
+          "SELECT customer_name, status, plan FROM licenses WHERE license_key_hash=?"
+        ).bind(trimmedHash).first();
+
+        const match = exact || trimmed;
+
+        return reply({
+          success: true,
+          exactMatch: Boolean(exact),
+          trimmedMatch: Boolean(trimmed),
+          found: Boolean(match),
+          customerName: match?.customer_name || null,
+          status: match?.status || null,
+          plan: match?.plan || null
+        });
+      }
       if (path === "/admin/licenses") {
         const { customerName, customerPhone, plan, notes } = body;
         if (!customerName?.trim()) return reply({ error: "Customer name is required" }, 400);
