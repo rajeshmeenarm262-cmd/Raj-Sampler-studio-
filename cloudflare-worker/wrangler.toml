@@ -1,8 +1,9 @@
-name = "raj-sampler-license"
+
+name = "raj-sampler-test"
 main = "worker.js"
 compatibility_date = "2026-12-23"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "raj-sampler-license-db"
-database_id = "d7bdf079-6b1a-4e1d-b181-f75f5797fcb9"
+database_name = "raj-sampler-test-db"
+database_id = "fd538c96-74f9-4576-93d7-b69b534c951e"
