@@ -83,7 +83,120 @@ export default {
           VALUES (?, ?, ?, ?, ?, 'INACTIVE', ?)`).bind(id, await sha256(licenseKey), customerName.trim(), customerPhone?.trim() || null, plan, notes?.trim() || null).run();
         return reply({ success: true, id, licenseKey, plan, status: "INACTIVE" });
       }
+      if (path === "/admin/renew") {
+        const { licenseId, plan } = body;
 
+        if (!licenseId) return reply({ error: "License ID required" }, 400);
+        if (!["6_MONTHS", "YEARLY", "LIFETIME"].includes(plan)) {
+          return reply({ error: "Invalid renewal plan" }, 400);
+        }
+
+        const license = await env.DB.prepare(
+          "SELECT id, plan, status, expires_at FROM licenses WHERE id=?"
+        ).bind(licenseId).first();
+
+        if (!license) return reply({ error: "License not found" }, 404);
+        if (license.status !== "ACTIVE") {
+          return reply({ error: "Only active licenses can be renewed" }, 409);
+        }
+
+        const now = new Date();
+        const oldExpiry = license.expires_at || null;
+        const base = oldExpiry && Date.parse(oldExpiry) > now.getTime()
+          ? new Date(oldExpiry) : now;
+
+        let newExpiry = null;
+
+        if (plan !== "LIFETIME") {
+          const months = plan === "6_MONTHS" ? 6 : 12;
+          const day = base.getUTCDate();
+          const target = new Date(Date.UTC(
+            base.getUTCFullYear(), base.getUTCMonth() + months, 1,
+            base.getUTCHours(), base.getUTCMinutes(), base.getUTCSeconds()
+          ));
+          const lastDay = new Date(Date.UTC(
+            target.getUTCFullYear(), target.getUTCMonth() + 1, 0
+          )).getUTCDate();
+
+          target.setUTCDate(Math.min(day, lastDay));
+          newExpiry = target.toISOString();
+        }
+
+        await env.DB.prepare(`
+          CREATE TABLE IF NOT EXISTS license_renewals (
+            id TEXT PRIMARY KEY,
+            license_id TEXT NOT NULL,
+            old_plan TEXT,
+            new_plan TEXT NOT NULL,
+            old_expires_at TEXT,
+            new_expires_at TEXT,
+            renewed_at TEXT NOT NULL
+          )
+        `).run();
+
+        const renewalId = crypto.randomUUID();
+
+        await env.DB.batch([
+          env.DB.prepare(
+            "UPDATE licenses SET plan=?, expires_at=? WHERE id=? AND status='ACTIVE'"
+          ).bind(plan, newExpiry, licenseId),
+
+          env.DB.prepare(`
+            INSERT INTO license_renewals
+            (id, license_id, old_plan, new_plan, old_expires_at, new_expires_at, renewed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            renewalId, licenseId, license.plan, plan,
+            oldExpiry, newExpiry, now.toISOString()
+          )
+        ]);
+
+        return reply({
+          success: true,
+          licenseId,
+          plan,
+          expiresAt: newExpiry
+        });
+      }
+            if (path === "/admin/renewal-history") {
+        if (!body.licenseId) {
+          return reply({ error: "License ID required" }, 400);
+        }
+
+        const license = await env.DB.prepare(
+          "SELECT id FROM licenses WHERE id=?"
+        ).bind(body.licenseId).first();
+
+        if (!license) {
+          return reply({ error: "License not found" }, 404);
+        }
+
+        await env.DB.prepare(`
+          CREATE TABLE IF NOT EXISTS license_renewals (
+            id TEXT PRIMARY KEY,
+            license_id TEXT NOT NULL,
+            old_plan TEXT,
+            new_plan TEXT NOT NULL,
+            old_expires_at TEXT,
+            new_expires_at TEXT,
+            renewed_at TEXT NOT NULL
+          )
+        `).run();
+
+        const result = await env.DB.prepare(`
+          SELECT id, old_plan, new_plan, old_expires_at,
+                 new_expires_at, renewed_at
+          FROM license_renewals
+          WHERE license_id=?
+          ORDER BY renewed_at DESC
+          LIMIT 100
+        `).bind(license.id).all();
+
+        return reply({
+          success: true,
+          renewals: result.results || []
+        });
+      }
       if (path === "/admin/rotate-key") {
         if (!body.licenseId) return reply({ error: "License ID required" }, 400);
         const license = await env.DB.prepare("SELECT id, status FROM licenses WHERE id=?").bind(body.licenseId).first();
