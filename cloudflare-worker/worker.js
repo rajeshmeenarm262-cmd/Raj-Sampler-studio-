@@ -194,7 +194,7 @@ export default {
           oldExpiry
         ).run();
 
-        if (!updateResult.meta || updateResult.meta.changes !== 1) {
+        if (!updateResult.meta || Number(updateResult.meta.changes) < 1) {
           return reply({
             error: "License changed during renewal. Refresh and try again."
           }, 409);
