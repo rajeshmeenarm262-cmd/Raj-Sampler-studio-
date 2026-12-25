@@ -108,6 +108,12 @@ export default {
           }, 409);
         }
 
+        if (license.plan === "LIFETIME" || !license.expires_at) {
+          return reply({
+            error: "Lifetime licenses do not require renewal"
+          }, 409);
+        }
+
         const now = new Date();
         const oldExpiry = license.expires_at || null;
 
