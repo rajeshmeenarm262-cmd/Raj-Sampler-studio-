@@ -317,13 +317,47 @@ export default {
         if (license.status === "REVOKED") return reply({ valid: false, error: "License revoked" }, 403);
 
         if (path === "/activate" && license.status === "INACTIVE") {
-          const alreadyUsed = await env.DB.prepare("SELECT d.id FROM license_devices d JOIN licenses l ON l.id=d.license_id WHERE d.device_id_hash=? AND d.status='ACTIVE' AND l.status='ACTIVE'").bind(deviceHash).first();
+          const alreadyUsed = await env.DB.prepare(
+            `SELECT d.id
+             FROM license_devices d
+             JOIN licenses l ON l.id=d.license_id
+             WHERE d.device_id_hash=?
+               AND d.status='ACTIVE'
+               AND l.status='ACTIVE'`
+          ).bind(deviceHash).first();
           if (alreadyUsed) return reply({ error: "This phone already has a license" }, 403);
+
+          // Both license_id and device_id_hash are UNIQUE in the production D1 schema.
+          // Reuse a stale row instead of inserting a duplicate after revocation/reset.
+          const deviceRow = await env.DB.prepare(
+            "SELECT id, license_id FROM license_devices WHERE device_id_hash=?"
+          ).bind(deviceHash).first();
+          const licenseRow = await env.DB.prepare(
+            "SELECT id, device_id_hash FROM license_devices WHERE license_id=?"
+          ).bind(license.id).first();
+
+          if (deviceRow && licenseRow && deviceRow.id !== licenseRow.id) {
+            return reply({
+              error: "This license has an existing device record. Reset its device binding before activation."
+            }, 409);
+          }
+
           const now = new Date();
           const startsAt = license.starts_at || now.toISOString();
           const expiresAt = license.starts_at ? license.expires_at : expiryDate(license.plan);
-          await env.DB.prepare(`INSERT INTO license_devices (id, license_id, device_id_hash, status)
-            VALUES (?, ?, ?, 'ACTIVE')`).bind(crypto.randomUUID(), license.id, deviceHash).run();
+
+          if (deviceRow) {
+            await env.DB.prepare(
+              "UPDATE license_devices SET license_id=?, status='ACTIVE', last_verified_at=NULL WHERE id=?"
+            ).bind(license.id, deviceRow.id).run();
+          } else if (licenseRow) {
+            await env.DB.prepare(
+              "UPDATE license_devices SET device_id_hash=?, status='ACTIVE', last_verified_at=NULL WHERE id=?"
+            ).bind(deviceHash, licenseRow.id).run();
+          } else {
+            await env.DB.prepare(`INSERT INTO license_devices (id, license_id, device_id_hash, status)
+              VALUES (?, ?, ?, 'ACTIVE')`).bind(crypto.randomUUID(), license.id, deviceHash).run();
+          }
           await env.DB.prepare("UPDATE licenses SET status='ACTIVE', starts_at=?, expires_at=? WHERE id=?").bind(startsAt, expiresAt, license.id).run();
           license.status = "ACTIVE";
           license.starts_at = startsAt;
