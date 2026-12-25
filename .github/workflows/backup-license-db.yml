@@ -1,0 +1,37 @@
+name: Backup RAJ Sampler License Database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Export D1 Database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler@4 d1 export raj-sampler-license-db --remote --output=RAJ_SAMPLER_LICENSE_BACKUP.sql --skip-confirmation
+
+      - name: Check Backup File
+        run: |
+          test -s RAJ_SAMPLER_LICENSE_BACKUP.sql
+          ls -lh RAJ_SAMPLER_LICENSE_BACKUP.sql
+
+      - name: Save SQL Backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAJ-SAMPLER-LICENSE-DATABASE-BACKUP
+          path: RAJ_SAMPLER_LICENSE_BACKUP.sql
+          retention-days: 30
+          
