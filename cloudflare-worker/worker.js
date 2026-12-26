@@ -68,6 +68,7 @@ export default {
 
       if (path === "/payment-request" && request.method === "POST") {
         const input = await request.json();
+        if (String(input.website || "").trim()) return reply({error:"Request could not be accepted"},400);
         const customerName = String(input.customerName || "").trim().slice(0,120);
         const customerMobile = String(input.customerMobile || "").replace(/\D/g,"");
         const planLabel = String(input.plan || "");
