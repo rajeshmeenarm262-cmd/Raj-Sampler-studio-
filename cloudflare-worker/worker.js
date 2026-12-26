@@ -113,7 +113,7 @@ export default {
           phonePeQrImage:String(input.phonePeQrImage||"").trim().slice(0,2000)
         };
         if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage)) return reply({ error:"QR image must use HTTPS" },400);
-        if (settings.supportEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
+        if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
         await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
           .bind(JSON.stringify(settings),new Date().toISOString()).run();
         return reply({ success:true, settings });
