@@ -1,7 +1,9 @@
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  // TEST Admin/Purchase website only. Keep Production and IP-limit logic untouched.
+  "Access-Control-Allow-Origin": "https://rajeshmeenarm262-cmd.github.io",
+  "Vary": "Origin",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Token"
 };
 const DAY = 24 * 60 * 60 * 1000;
@@ -53,9 +55,69 @@ export default {
   async fetch(request, env) {
     try {
       if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-      if (request.method !== "POST") return reply({ error: "POST method required" }, 405);
       const path = new URL(request.url).pathname;
-      const body = await request.json();
+      if (path === "/purchase-settings" && request.method === "GET") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+        const defaults = {
+          sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
+          lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:"", brandLogoImage:""
+        };
+        let settings = defaults;
+        if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
+        return reply({ success:true, settings });
+      }
+
+      if (path === "/payment-request" && request.method === "POST") {
+        const input = await request.json();
+        if (String(input.website || "").trim()) return reply({error:"Request could not be accepted"},400);
+
+        const customerName = String(input.customerName || "").trim().slice(0,120);
+        const customerMobile = String(input.customerMobile || "").replace(/\D/g,"");
+        const planLabel = String(input.plan || "");
+        const plans = {
+          "6 Months": { key:"sixMonth", code:"6_MONTHS", label:"6 महीने" },
+          "1 Year": { key:"yearly", code:"YEARLY", label:"1 साल" },
+          "Lifetime": { key:"lifetime", code:"LIFETIME", label:"Lifetime" }
+        };
+        const selected = plans[planLabel];
+        if (!customerName || !/^[6-9][0-9]{9}$/.test(customerMobile) || !selected) return reply({error:"Valid name, mobile and plan are required"},400);
+
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+
+        // Duplicate cooldown per mobile+plan. No IP-based request limit.
+        const nowMs = Date.now();
+        const duplicate = await env.DB.prepare("SELECT created_at FROM payment_requests WHERE customer_mobile=? AND plan=? AND created_at>=? ORDER BY created_at DESC LIMIT 1").bind(customerMobile, selected.code, new Date(nowMs - 2 * 60 * 1000).toISOString()).first();
+        if (duplicate) return reply({error:"A request for this mobile number and plan was just submitted. Please wait 2 minutes before trying again."},429);
+        const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+        const defaults = {sixMonthRegular:499,sixMonthOffer:399,yearlyRegular:899,yearlyOffer:699,lifetimeRegular:1499,lifetimeOffer:1199,offerEnabled:true};
+        let settings=defaults;
+        if(row?.settings_json){try{settings={...defaults,...JSON.parse(row.settings_json)}}catch{}}
+        const amount = settings.offerEnabled ? settings[selected.key+"Offer"] : settings[selected.key+"Regular"];
+        if(!Number.isSafeInteger(amount)||amount<0)return reply({error:"Plan price is not configured correctly"},500);
+        const requestId=crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO payment_requests (id,customer_name,customer_mobile,plan,plan_label,amount,status,created_at) VALUES (?,?,?,?,?,?,'PENDING',?)")
+          .bind(requestId,customerName,customerMobile,selected.code,selected.label,amount,new Date().toISOString()).run();
+        return reply({success:true,requestId,amount});
+      }
+
+      if (request.method !== "POST" && !(request.method === "GET" && (path === "/admin/purchase-settings" || path === "/admin/payments")) ) return reply({ error: "Method not allowed" }, 405);
+      const body = request.method === "POST" ? await request.json() : {};
       const suppliedToken = request.headers.get("X-Admin-Token") ||
         (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const isAdmin = Boolean(env.ADMIN_TOKEN) && suppliedToken === env.ADMIN_TOKEN;
@@ -63,6 +125,95 @@ export default {
       if (path.startsWith("/admin/")) {
         const denied = adminOnly(isAdmin);
         if (denied) return denied;
+      }
+
+
+      // Public purchase settings are read-only. Updates must use the token-protected /admin/purchase-settings route.
+
+      if (path === "/admin/purchase-settings") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        const defaults = {
+          sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
+          lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:"", brandLogoImage:""
+        };
+        if (request.method === "GET") {
+          const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+          let settings = defaults;
+          if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
+          return reply({ success:true, settings });
+        }
+        const input = body.settings && typeof body.settings === "object" ? body.settings : body;
+        const keys = ["sixMonthRegular","sixMonthOffer","yearlyRegular","yearlyOffer","lifetimeRegular","lifetimeOffer"];
+        for (const key of keys) {
+          if (!Number.isSafeInteger(input[key]) || input[key] < 0) return reply({ error:"Invalid price: "+key },400);
+        }
+        const settings = {
+          sixMonthRegular:input.sixMonthRegular, sixMonthOffer:input.sixMonthOffer,
+          yearlyRegular:input.yearlyRegular, yearlyOffer:input.yearlyOffer,
+          lifetimeRegular:input.lifetimeRegular, lifetimeOffer:input.lifetimeOffer,
+          offerEnabled:input.offerEnabled === true,
+          whatsappNumber:String(input.whatsappNumber||"").replace(/[^0-9]/g,"").slice(0,15),
+          helpLine:String(input.helpLine||"").trim().slice(0,80),
+          supportEmail:String(input.supportEmail||"").trim().slice(0,120),
+          phonePeQrImage:String(input.phonePeQrImage||"").trim(),
+          brandLogoImage:String(input.brandLogoImage||"").trim()
+        };
+        if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage) && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.phonePeQrImage)) return reply({ error:"QR image must be HTTPS URL or supported image data" },400);
+        if (settings.phonePeQrImage.length > 410000) return reply({ error:"QR image is too large (max 300 KB file)" },413);
+        if (settings.brandLogoImage && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.brandLogoImage)) return reply({ error:"Logo must be a supported uploaded image" },400);
+        if (settings.brandLogoImage.length > 410000) return reply({ error:"Logo is too large (max 300 KB file)" },413);
+        if (JSON.stringify(settings).length > 850000) return reply({ error:"Combined QR and logo images are too large" },413);
+        if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
+        await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
+          .bind(JSON.stringify(settings),new Date().toISOString()).run();
+        return reply({ success:true, settings });
+      }
+
+
+      if (path === "/admin/payments") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+        const result=await env.DB.prepare("SELECT * FROM payment_requests ORDER BY created_at DESC LIMIT 500").all();
+        return reply({success:true,payments:result.results||[]});
+      }
+      if (path === "/admin/payment-action") {
+        const paymentId=String(body.paymentId||"");
+        const action=String(body.action||"");
+        if(!paymentId||!["APPROVED","REJECTED"].includes(action))return reply({error:"Payment ID and valid action are required"},400);
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+        const payment=await env.DB.prepare("SELECT * FROM payment_requests WHERE id=?").bind(paymentId).first();
+        if(!payment)return reply({error:"Payment request not found"},404);
+        if(payment.status!=="PENDING")return reply({error:"Payment request has already been reviewed"},409);
+        if(action==="REJECTED"){
+          const result=await env.DB.prepare("UPDATE payment_requests SET status='REJECTED',reviewed_at=? WHERE id=? AND status='PENDING'")
+            .bind(new Date().toISOString(),paymentId).run();
+          if(!result.meta?.changes)return reply({error:"Payment request was already reviewed"},409);
+          return reply({success:true,status:"REJECTED"});
+        }
+        const licenseKey=makeKey(), licenseId=crypto.randomUUID(), now=new Date().toISOString();
+        const hash=await sha256(licenseKey);
+        const batch=await env.DB.batch([
+          env.DB.prepare("UPDATE payment_requests SET status='APPROVED',reviewed_at=?,license_id=? WHERE id=? AND status='PENDING'").bind(now,licenseId,paymentId),
+          env.DB.prepare(`INSERT INTO licenses (id,license_key_hash,customer_name,customer_phone,plan,status,notes)
+            SELECT ?,?,?,?,?,'INACTIVE',? FROM payment_requests WHERE id=? AND status='APPROVED' AND license_id=?`)
+            .bind(licenseId,hash,payment.customer_name,payment.customer_mobile,payment.plan,"Payment request "+paymentId,paymentId,licenseId)
+        ]);
+        if(!batch?.[0]?.meta?.changes||!batch?.[1]?.meta?.changes)return reply({error:"Approval could not be completed; refresh and inspect the request before retrying"},409);
+        return reply({success:true,status:"APPROVED",licenseId,licenseKey});
       }
 
       if (path === "/admin/list") {
