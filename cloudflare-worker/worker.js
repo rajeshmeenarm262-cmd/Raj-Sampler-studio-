@@ -55,6 +55,11 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { headers: cors });
       const path = new URL(request.url).pathname;
       if (path === "/purchase-settings" && request.method === "GET") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
         const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
         const defaults = {
           sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
@@ -81,16 +86,22 @@ export default {
         const selected = plans[planLabel];
         if (!customerName || !/^[6-9][0-9]{9}$/.test(customerMobile) || !selected) return reply({error:"Valid name, mobile and plan are required"},400);
 
-        // TEST-only duplicate cooldown per mobile+plan. No IP-based request limit.
-        const nowMs = Date.now();
-        const duplicate = await env.DB.prepare("SELECT created_at FROM payment_requests WHERE customer_mobile=? AND plan=? AND created_at>=? ORDER BY created_at DESC LIMIT 1").bind(customerMobile, selected.code, new Date(nowMs - 2 * 60 * 1000).toISOString()).first();
-        if (duplicate) return reply({error:"A request for this mobile number and plan was just submitted. Please wait 2 minutes before trying again."},429);
-
         await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
           id INTEGER PRIMARY KEY CHECK (id=1),
           settings_json TEXT NOT NULL,
           updated_at TEXT NOT NULL
         )`).run();
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+
+        // TEST-only duplicate cooldown per mobile+plan. No IP-based request limit.
+        const nowMs = Date.now();
+        const duplicate = await env.DB.prepare("SELECT created_at FROM payment_requests WHERE customer_mobile=? AND plan=? AND created_at>=? ORDER BY created_at DESC LIMIT 1").bind(customerMobile, selected.code, new Date(nowMs - 2 * 60 * 1000).toISOString()).first();
+        if (duplicate) return reply({error:"A request for this mobile number and plan was just submitted. Please wait 2 minutes before trying again."},429);
         const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
         const defaults = {sixMonthRegular:499,sixMonthOffer:399,yearlyRegular:899,yearlyOffer:699,lifetimeRegular:1499,lifetimeOffer:1199,offerEnabled:true};
         let settings=defaults;
