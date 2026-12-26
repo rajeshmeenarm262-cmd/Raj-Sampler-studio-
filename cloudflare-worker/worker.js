@@ -65,7 +65,38 @@ export default {
         if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
         return reply({ success:true, settings });
       }
-      if (request.method !== "POST" && !(request.method === "GET" && path === "/admin/purchase-settings")) return reply({ error: "Method not allowed" }, 405);
+
+      if (path === "/payment-request" && request.method === "POST") {
+        const input = await request.json();
+        const customerName = String(input.customerName || "").trim().slice(0,120);
+        const customerMobile = String(input.customerMobile || "").replace(/\\D/g,"");
+        const planLabel = String(input.plan || "");
+        const plans = {
+          "6 Months": { key:"sixMonth", code:"6_MONTHS", label:"6 महीने" },
+          "1 Year": { key:"yearly", code:"YEARLY", label:"1 साल" },
+          "Lifetime": { key:"lifetime", code:"LIFETIME", label:"Lifetime" }
+        };
+        const selected = plans[planLabel];
+        if (!customerName || !/^[6-9][0-9]{9}$/.test(customerMobile) || !selected) return reply({error:"Valid name, mobile and plan are required"},400);
+        const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+        const defaults = {sixMonthRegular:499,sixMonthOffer:399,yearlyRegular:899,yearlyOffer:699,lifetimeRegular:1499,lifetimeOffer:1199,offerEnabled:true};
+        let settings=defaults;
+        if(row?.settings_json){try{settings={...defaults,...JSON.parse(row.settings_json)}}catch{}}
+        const amount = settings.offerEnabled ? settings[selected.key+"Offer"] : settings[selected.key+"Regular"];
+        if(!Number.isSafeInteger(amount)||amount<0)return reply({error:"Plan price is not configured correctly"},500);
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+        const requestId=crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO payment_requests (id,customer_name,customer_mobile,plan,plan_label,amount,status,created_at) VALUES (?,?,?,?,?,?,'PENDING',?)")
+          .bind(requestId,customerName,customerMobile,selected.code,selected.label,amount,new Date().toISOString()).run();
+        return reply({success:true,requestId,amount});
+      }
+
+      if (request.method !== "POST" && !(request.method === "GET" && (path === "/admin/purchase-settings" || path === "/admin/payments")) ) return reply({ error: "Method not allowed" }, 405);
       const body = request.method === "POST" ? await request.json() : {};
       const suppliedToken = request.headers.get("X-Admin-Token") ||
         (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -138,6 +169,48 @@ export default {
         await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
           .bind(JSON.stringify(settings),new Date().toISOString()).run();
         return reply({ success:true, settings });
+      }
+
+
+      if (path === "/admin/payments") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+        const result=await env.DB.prepare("SELECT * FROM payment_requests ORDER BY created_at DESC LIMIT 500").all();
+        return reply({success:true,payments:result.results||[]});
+      }
+      if (path === "/admin/payment-action") {
+        const paymentId=String(body.paymentId||"");
+        const action=String(body.action||"");
+        if(!paymentId||!["APPROVED","REJECTED"].includes(action))return reply({error:"Payment ID and valid action are required"},400);
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
+          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
+          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
+          reviewed_at TEXT, license_id TEXT UNIQUE
+        )`).run();
+        const payment=await env.DB.prepare("SELECT * FROM payment_requests WHERE id=?").bind(paymentId).first();
+        if(!payment)return reply({error:"Payment request not found"},404);
+        if(payment.status!=="PENDING")return reply({error:"Payment request has already been reviewed"},409);
+        if(action==="REJECTED"){
+          const result=await env.DB.prepare("UPDATE payment_requests SET status='REJECTED',reviewed_at=? WHERE id=? AND status='PENDING'")
+            .bind(new Date().toISOString(),paymentId).run();
+          if(!result.meta?.changes)return reply({error:"Payment request was already reviewed"},409);
+          return reply({success:true,status:"REJECTED"});
+        }
+        const licenseKey=makeKey(), licenseId=crypto.randomUUID(), now=new Date().toISOString();
+        const hash=await sha256(licenseKey);
+        const batch=await env.DB.batch([
+          env.DB.prepare("UPDATE payment_requests SET status='APPROVED',reviewed_at=?,license_id=? WHERE id=? AND status='PENDING'").bind(now,licenseId,paymentId),
+          env.DB.prepare(`INSERT INTO licenses (id,license_key_hash,customer_name,customer_phone,plan,status,notes)
+            SELECT ?,?,?,?,?,'INACTIVE',? FROM payment_requests WHERE id=? AND status='APPROVED' AND license_id=?`)
+            .bind(licenseId,hash,payment.customer_name,payment.customer_mobile,payment.plan,"Payment request "+paymentId,paymentId,licenseId)
+        ]);
+        if(!batch?.[0]?.meta?.changes||!batch?.[1]?.meta?.changes)return reply({error:"Approval could not be completed; refresh and inspect the request before retrying"},409);
+        return reply({success:true,status:"APPROVED",licenseId,licenseKey});
       }
 
       if (path === "/admin/list") {
