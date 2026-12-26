@@ -3,7 +3,7 @@ name: Deploy RAJ Sampler License Worker
 on:
   push:
     branches:
-      - main
+      - purchase-settings-test
     paths:
       - "cloudflare-worker/**"
       - ".github/workflows/deploy-license-worker.yml"
