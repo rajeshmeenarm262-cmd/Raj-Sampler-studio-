@@ -136,7 +136,7 @@ export default {
         };
         if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage) && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.phonePeQrImage)) return reply({ error:"QR image must be HTTPS URL or supported image data" },400);
         if (settings.phonePeQrImage.length > 410000) return reply({ error:"QR image is too large (max 300 KB file)" },413);
-        if (settings.brandLogoImage && !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.brandLogoImage)) return reply({ error:"Logo must be a supported uploaded image" },400);
+        if (settings.brandLogoImage && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.brandLogoImage)) return reply({ error:"Logo must be a supported uploaded image" },400);
         if (settings.brandLogoImage.length > 410000) return reply({ error:"Logo is too large (max 300 KB file)" },413);
         if (JSON.stringify(settings).length > 850000) return reply({ error:"Combined QR and logo images are too large" },413);
         if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
