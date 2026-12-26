@@ -64,7 +64,7 @@ export default {
         const defaults = {
           sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
           lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
-          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:"", brandLogoImage:""
         };
         let settings = defaults;
         if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
@@ -92,7 +92,7 @@ export default {
         const defaults = {
           sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
           lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
-          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:"", brandLogoImage:""
         };
         let settings = defaults;
         if (row?.settings_json) {
@@ -110,7 +110,7 @@ export default {
         const defaults = {
           sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
           lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
-          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:"", brandLogoImage:""
         };
         if (request.method === "GET") {
           const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
@@ -131,10 +131,14 @@ export default {
           whatsappNumber:String(input.whatsappNumber||"").replace(/[^0-9]/g,"").slice(0,15),
           helpLine:String(input.helpLine||"").trim().slice(0,80),
           supportEmail:String(input.supportEmail||"").trim().slice(0,120),
-          phonePeQrImage:String(input.phonePeQrImage||"").trim()
+          phonePeQrImage:String(input.phonePeQrImage||"").trim(),
+          brandLogoImage:String(input.brandLogoImage||"").trim()
         };
         if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage) && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.phonePeQrImage)) return reply({ error:"QR image must be HTTPS URL or supported image data" },400);
         if (settings.phonePeQrImage.length > 410000) return reply({ error:"QR image is too large (max 300 KB file)" },413);
+        if (settings.brandLogoImage && !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.brandLogoImage)) return reply({ error:"Logo must be a supported uploaded image" },400);
+        if (settings.brandLogoImage.length > 410000) return reply({ error:"Logo is too large (max 300 KB file)" },413);
+        if (JSON.stringify(settings).length > 850000) return reply({ error:"Combined QR and logo images are too large" },413);
         if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
         await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
           .bind(JSON.stringify(settings),new Date().toISOString()).run();
