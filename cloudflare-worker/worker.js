@@ -70,8 +70,8 @@ export default {
         if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
         return reply({ success:true, settings });
       }
-      if (request.method !== "POST") return reply({ error: "POST method required" }, 405);
-      const body = await request.json();
+      if (request.method !== "POST" && !(request.method === "GET" && path === "/admin/purchase-settings")) return reply({ error: "Method not allowed" }, 405);
+      const body = request.method === "POST" ? await request.json() : {};
       const suppliedToken = request.headers.get("X-Admin-Token") ||
         (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const isAdmin = Boolean(env.ADMIN_TOKEN) && suppliedToken === env.ADMIN_TOKEN;
@@ -107,12 +107,17 @@ export default {
           settings_json TEXT NOT NULL,
           updated_at TEXT NOT NULL
         )`).run();
-        if (request.method !== "POST") return reply({ error:"POST method required" },405);
         const defaults = {
           sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
           lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
           whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
         };
+        if (request.method === "GET") {
+          const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+          let settings = defaults;
+          if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
+          return reply({ success:true, settings });
+        }
         const input = body.settings && typeof body.settings === "object" ? body.settings : body;
         const keys = ["sixMonthRegular","sixMonthOffer","yearlyRegular","yearlyOffer","lifetimeRegular","lifetimeOffer"];
         for (const key of keys) {
