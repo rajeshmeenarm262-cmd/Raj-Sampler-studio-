@@ -1,6 +1,8 @@
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
+  // TEST Admin/Purchase website only. Keep Production and IP-limit logic untouched.
+  "Access-Control-Allow-Origin": "https://rajeshmeenarm262-cmd.github.io",
+  "Vary": "Origin",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Token"
 };
