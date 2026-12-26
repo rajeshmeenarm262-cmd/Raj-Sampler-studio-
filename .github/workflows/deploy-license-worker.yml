@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - purchase-settings-test
+      - payment-management-test
     paths:
       - "cloudflare-worker/**"
       - ".github/workflows/deploy-license-worker.yml"
