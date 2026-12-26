@@ -1,6 +1,6 @@
 
 const cors = {
-  // TEST Admin/Purchase website only. Keep Production and IP-limit logic untouched.
+  // Production Admin/Purchase website only. No IP-based request limit.
   "Access-Control-Allow-Origin": "https://rajeshmeenarm262-cmd.github.io",
   "Vary": "Origin",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
