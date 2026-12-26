@@ -108,12 +108,6 @@ export default {
         if(row?.settings_json){try{settings={...defaults,...JSON.parse(row.settings_json)}}catch{}}
         const amount = settings.offerEnabled ? settings[selected.key+"Offer"] : settings[selected.key+"Regular"];
         if(!Number.isSafeInteger(amount)||amount<0)return reply({error:"Plan price is not configured correctly"},500);
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_requests (
-          id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, customer_mobile TEXT NOT NULL,
-          plan TEXT NOT NULL, plan_label TEXT NOT NULL, amount INTEGER NOT NULL,
-          status TEXT NOT NULL DEFAULT 'PENDING', created_at TEXT NOT NULL,
-          reviewed_at TEXT, license_id TEXT UNIQUE
-        )`).run();
         const requestId=crypto.randomUUID();
         await env.DB.prepare("INSERT INTO payment_requests (id,customer_name,customer_mobile,plan,plan_label,amount,status,created_at) VALUES (?,?,?,?,?,?,'PENDING',?)")
           .bind(requestId,customerName,customerMobile,selected.code,selected.label,amount,new Date().toISOString()).run();
