@@ -53,8 +53,24 @@ export default {
   async fetch(request, env) {
     try {
       if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-      if (request.method !== "POST") return reply({ error: "POST method required" }, 405);
       const path = new URL(request.url).pathname;
+      if (path === "/purchase-settings" && request.method === "GET") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+        const defaults = {
+          sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
+          lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+        };
+        let settings = defaults;
+        if (row?.settings_json) { try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {} }
+        return reply({ success:true, settings });
+      }
+      if (request.method !== "POST") return reply({ error: "POST method required" }, 405);
       const body = await request.json();
       const suppliedToken = request.headers.get("X-Admin-Token") ||
         (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
