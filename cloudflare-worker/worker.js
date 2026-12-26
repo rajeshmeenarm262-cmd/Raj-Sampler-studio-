@@ -69,7 +69,7 @@ export default {
       if (path === "/payment-request" && request.method === "POST") {
         const input = await request.json();
         const customerName = String(input.customerName || "").trim().slice(0,120);
-        const customerMobile = String(input.customerMobile || "").replace(/\\D/g,"");
+        const customerMobile = String(input.customerMobile || "").replace(/\D/g,"");
         const planLabel = String(input.plan || "");
         const plans = {
           "6 Months": { key:"sixMonth", code:"6_MONTHS", label:"6 महीने" },
@@ -78,6 +78,11 @@ export default {
         };
         const selected = plans[planLabel];
         if (!customerName || !/^[6-9][0-9]{9}$/.test(customerMobile) || !selected) return reply({error:"Valid name, mobile and plan are required"},400);
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
         const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
         const defaults = {sixMonthRegular:499,sixMonthOffer:399,yearlyRegular:899,yearlyOffer:699,lifetimeRegular:1499,lifetimeOffer:1199,offerEnabled:true};
         let settings=defaults;
