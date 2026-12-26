@@ -65,6 +65,60 @@ export default {
         if (denied) return denied;
       }
 
+
+      if (path === "/purchase-settings") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        const row = await env.DB.prepare("SELECT settings_json FROM purchase_settings WHERE id=1").first();
+        const defaults = {
+          sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
+          lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+        };
+        let settings = defaults;
+        if (row?.settings_json) {
+          try { settings = { ...defaults, ...JSON.parse(row.settings_json) }; } catch {}
+        }
+        return reply({ success:true, settings });
+      }
+
+      if (path === "/admin/purchase-settings") {
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
+          id INTEGER PRIMARY KEY CHECK (id=1),
+          settings_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`).run();
+        if (request.method !== "POST") return reply({ error:"POST method required" },405);
+        const defaults = {
+          sixMonthRegular:499, sixMonthOffer:399, yearlyRegular:899, yearlyOffer:699,
+          lifetimeRegular:1499, lifetimeOffer:1199, offerEnabled:true,
+          whatsappNumber:"", helpLine:"", supportEmail:"", phonePeQrImage:""
+        };
+        const input = body.settings && typeof body.settings === "object" ? body.settings : body;
+        const keys = ["sixMonthRegular","sixMonthOffer","yearlyRegular","yearlyOffer","lifetimeRegular","lifetimeOffer"];
+        for (const key of keys) {
+          if (!Number.isSafeInteger(input[key]) || input[key] < 0) return reply({ error:"Invalid price: "+key },400);
+        }
+        const settings = {
+          sixMonthRegular:input.sixMonthRegular, sixMonthOffer:input.sixMonthOffer,
+          yearlyRegular:input.yearlyRegular, yearlyOffer:input.yearlyOffer,
+          lifetimeRegular:input.lifetimeRegular, lifetimeOffer:input.lifetimeOffer,
+          offerEnabled:input.offerEnabled === true,
+          whatsappNumber:String(input.whatsappNumber||"").replace(/[^0-9]/g,"").slice(0,15),
+          helpLine:String(input.helpLine||"").trim().slice(0,80),
+          supportEmail:String(input.supportEmail||"").trim().slice(0,120),
+          phonePeQrImage:String(input.phonePeQrImage||"").trim().slice(0,2000)
+        };
+        if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage)) return reply({ error:"QR image must use HTTPS" },400);
+        if (settings.supportEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
+        await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
+          .bind(JSON.stringify(settings),new Date().toISOString()).run();
+        return reply({ success:true, settings });
+      }
+
       if (path === "/admin/list") {
         const result = await env.DB.prepare(`SELECT l.id, l.customer_name, l.customer_phone, l.plan, l.status,
           l.created_at, l.starts_at, l.expires_at, l.notes,
