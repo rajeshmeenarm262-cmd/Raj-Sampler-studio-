@@ -80,6 +80,20 @@ export default {
         };
         const selected = plans[planLabel];
         if (!customerName || !/^[6-9][0-9]{9}$/.test(customerMobile) || !selected) return reply({error:"Valid name, mobile and plan are required"},400);
+
+        // TEST-only abuse controls: short duplicate cooldown per mobile+plan and a generous IP window.
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS payment_request_limits (limit_key TEXT PRIMARY KEY, window_started_at INTEGER NOT NULL, request_count INTEGER NOT NULL)").run();
+        const nowMs = Date.now();
+        const duplicate = await env.DB.prepare("SELECT created_at FROM payment_requests WHERE customer_mobile=? AND plan=? AND created_at>=? ORDER BY created_at DESC LIMIT 1").bind(customerMobile, selected.code, new Date(nowMs - 2 * 60 * 1000).toISOString()).first();
+        if (duplicate) return reply({error:"A request for this mobile number and plan was just submitted. Please wait 2 minutes before trying again."},429);
+        const clientIp = request.headers.get("CF-Connecting-IP") || "";
+        if (clientIp) {
+          const ipKey = "ip:" + await sha256(clientIp);
+          const windowMs = 10 * 60 * 1000;
+          const limitRow = await env.DB.prepare("INSERT INTO payment_request_limits (limit_key,window_started_at,request_count) VALUES (?,?,1) ON CONFLICT(limit_key) DO UPDATE SET request_count=CASE WHEN window_started_at<=? THEN 1 ELSE request_count+1 END, window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END RETURNING request_count").bind(ipKey, nowMs, nowMs - windowMs, nowMs - windowMs).first();
+          if (Number(limitRow?.request_count || 0) > 20) return reply({error:"Too many requests from this network. Please wait a few minutes and try again."},429);
+        }
+
         await env.DB.prepare(`CREATE TABLE IF NOT EXISTS purchase_settings (
           id INTEGER PRIMARY KEY CHECK (id=1),
           settings_json TEXT NOT NULL,
