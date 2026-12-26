@@ -126,9 +126,10 @@ export default {
           whatsappNumber:String(input.whatsappNumber||"").replace(/[^0-9]/g,"").slice(0,15),
           helpLine:String(input.helpLine||"").trim().slice(0,80),
           supportEmail:String(input.supportEmail||"").trim().slice(0,120),
-          phonePeQrImage:String(input.phonePeQrImage||"").trim().slice(0,2000)
+          phonePeQrImage:String(input.phonePeQrImage||"").trim()
         };
-        if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage)) return reply({ error:"QR image must use HTTPS" },400);
+        if (settings.phonePeQrImage && !/^https:\/\//i.test(settings.phonePeQrImage) && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(settings.phonePeQrImage)) return reply({ error:"QR image must be HTTPS URL or supported image data" },400);
+        if (settings.phonePeQrImage.length > 410000) return reply({ error:"QR image is too large (max 300 KB file)" },413);
         if (settings.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.supportEmail)) return reply({ error:"Invalid support email" },400);
         await env.DB.prepare("INSERT INTO purchase_settings (id,settings_json,updated_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET settings_json=excluded.settings_json,updated_at=excluded.updated_at")
           .bind(JSON.stringify(settings),new Date().toISOString()).run();
