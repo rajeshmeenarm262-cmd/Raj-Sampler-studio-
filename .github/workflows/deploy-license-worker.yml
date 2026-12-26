@@ -1,4 +1,5 @@
 name: Deploy RAJ Sampler License Worker
+# TEST branch deployment only; production is not targeted.
 
 on:
   push:
