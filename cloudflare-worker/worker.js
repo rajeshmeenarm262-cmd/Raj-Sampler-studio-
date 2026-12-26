@@ -530,7 +530,7 @@ export default {
 
       return reply({ error: "Route not found" }, 404);
     } catch (error) {
-      return reply({ error: "Server error", message: error.message }, 500);
+      return reply({ error: "Server error" }, 500);
     }
   }
 };
