@@ -69,22 +69,7 @@ export default {
       if (path === "/payment-request" && request.method === "POST") {
         const input = await request.json();
         if (String(input.website || "").trim()) return reply({error:"Request could not be accepted"},400);
-        if (!env.TURNSTILE_SECRET_KEY) return reply({error:"Security verification is temporarily unavailable. Please contact support."},503);
-        const turnstileToken = String(input.turnstileToken || "").trim();
-        if (!turnstileToken) return reply({error:"Please complete the security check and try again."},400);
-        const turnstileBody = new URLSearchParams();
-        turnstileBody.set("secret", env.TURNSTILE_SECRET_KEY);
-        turnstileBody.set("response", turnstileToken);
-        const turnstileResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-          method:"POST",
-          headers:{"Content-Type":"application/x-www-form-urlencoded"},
-          body:turnstileBody
-        });
-        if (!turnstileResponse.ok) return reply({error:"Security verification failed. Please try again."},403);
-        const turnstileResult = await turnstileResponse.json();
-        if (turnstileResult.success !== true || turnstileResult.hostname !== "rajeshmeenarm262-cmd.github.io") {
-          return reply({error:"Security verification failed. Please refresh the page and try again."},403);
-        }
+
         const customerName = String(input.customerName || "").trim().slice(0,120);
         const customerMobile = String(input.customerMobile || "").replace(/\D/g,"");
         const planLabel = String(input.plan || "");
