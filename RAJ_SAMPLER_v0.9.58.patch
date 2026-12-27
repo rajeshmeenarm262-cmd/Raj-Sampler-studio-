@@ -225,7 +225,7 @@
 +            if (!isAdvanced) {
 +                AlertDialog(
 +                    onDismissRequest = {
-@@ -1540,21 +1599,33 @@
+@@ -1540,21 +1599,34 @@
 -                        if (loadedKitName != null && index < 15) saveKit(context, loadedKitName!!, slots.take(15))
 -                        status = "ORIGINAL IMPORTED  •  BANK ${'A' + index / PADS_PER_BANK} / PAD ${index % PADS_PER_BANK + 1}"
 -                    } catch (e: Exception) {
@@ -262,9 +262,10 @@
 +                                    }
 +                                    stopPad(index)
 +                                    val soundId = pool.load(output.absolutePath, 1)
-+                                    slots = slots.toMutableList().also { it[index] = it[index].copy(label = sourceFile.nameWithoutExtension, filePath = output.absolutePath, soundId = soundId) }
++                                    val updatedSlots = slots.toMutableList().also { it[index] = it[index].copy(label = sourceFile.nameWithoutExtension, filePath = output.absolutePath, soundId = soundId) }
++                                    slots = updatedSlots
 +                                    loaded[index] = soundId
-+                                    saveSlots(context, slots)
++                                    saveSlots(context, updatedSlots)
 +                                    pendingImport = null
 +                                    pendingImportPadIndex = -1
 +                                    status = "ORIGINAL IMPORTED  •  BANK A / PAD ${index + 1}"
@@ -280,7 +281,7 @@
 +                AudioEditorDialog(
 +                    file = sourceFile,
 +                    onCancel = {
-@@ -1563,5 +1634,46 @@
+@@ -1563,5 +1635,46 @@
 -                        if (loadedKitName != null && index < 15) saveKit(context, loadedKitName!!, slots.take(15))
 -                        status = "IMPORTED & EDITED  •  BANK ${'A' + index / PADS_PER_BANK} / PAD ${index % PADS_PER_BANK + 1}"
 -                    } catch (e: Exception) {
@@ -332,12 +333,12 @@
 +                            status = "EDIT ERROR  •  ${e.message ?: "UNSUPPORTED AUDIO"}"
 +                            throw e
 +                        }
-@@ -1569,2 +1681,2 @@
+@@ -1569,2 +1682,2 @@
 -                }
 -            )
 +                )
 +            }
-@@ -1846,0 +1959,85 @@
+@@ -1846,0 +1960,85 @@
 +        if (showSubscriptionDialog) {
 +            AlertDialog(
 +                onDismissRequest = { showSubscriptionDialog = false },
@@ -423,7 +424,7 @@
 +            )
 +        }
 +
-@@ -1862,4 +2059,9 @@
+@@ -1862,4 +2060,9 @@
 -                                    pendingImportPadIndex = index
 -                                    pendingImport = File(pad.filePath!!)
 -                                    showSettings = false
@@ -437,21 +438,22 @@
 +                                        showSettings = false
 +                                        showSubscriptionDialog = true
 +                                    }
-@@ -1871 +2073 @@
+@@ -1871 +2074 @@
 -                                Text("SAMPLE EDITOR", fontWeight = FontWeight.Bold)
 +                                Text(if (isAdvanced) "SAMPLE EDITOR" else "SAMPLE EDITOR  🔒", fontWeight = FontWeight.Bold)
-@@ -1883 +2085,7 @@
+@@ -1883 +2086,8 @@
 -                                        ModeButton(item.name.replace("_", " "), pad.playbackMode == item, Modifier.weight(1f)) {
 +                                        ModeButton(
 +                                            if (!isAdvanced && item != PlaybackMode.ONE_SHOT) item.name.replace("_", " ") + " 🔒" else item.name.replace("_", " "),
 +                                            pad.playbackMode == item, Modifier.weight(1f)
 +                                        ) {
 +                                            if (!isAdvanced && item != PlaybackMode.ONE_SHOT) {
++                                                showSettings = false
 +                                                showSubscriptionDialog = true
 +                                            } else {
-@@ -1891,0 +2100 @@
+@@ -1891,0 +2102 @@
 +                                            }
-@@ -1897,42 +2106,33 @@
+@@ -1897,42 +2108,33 @@
 -                        Divider(color = Grey.copy(alpha = 0.35f))
 -                        Text("SPD PAD PARAMETERS", color = Cyan, fontWeight = FontWeight.Bold)
 -                        Text("PAN  ${when { pad.pan < 15 -> "L${15 - pad.pan}"; pad.pan > 15 -> "R${pad.pan - 15}"; else -> "CENTER" }}", color = White, fontSize = 12.sp)
@@ -527,7 +529,7 @@
 +                                    ModeButton("ALT", pad.triggerType == 1, Modifier) {
 +                                        slots = slots.toMutableList().also { it[index] = it[index].copy(triggerType = 1) }
 +                                    }
-@@ -1941,12 +2141,5 @@
+@@ -1941,12 +2143,5 @@
 -                        }
 -                        Divider(color = Grey.copy(alpha = 0.35f))
 -                        Text("MUTE GROUP", color = Cyan, fontWeight = FontWeight.Bold)
@@ -545,7 +547,7 @@
 +                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 +                                    ModeButton("MONO", pad.voiceAssign == 0, Modifier) {
 +                                        slots = slots.toMutableList().also { it[index] = it[index].copy(voiceAssign = 0) }
-@@ -1954,8 +2147,2 @@
+@@ -1954,8 +2149,2 @@
 -                                    DropdownMenu(expanded = sendExpanded, onDismissRequest = { sendExpanded = false }) {
 -                                        (0..9).forEach { group ->
 -                                            DropdownMenuItem(text = { Text(if (group == 0) "OFF" else "GROUP $group") }, onClick = {
@@ -556,7 +558,7 @@
 -                                        }
 +                                    ModeButton("POLY", pad.voiceAssign == 1, Modifier) {
 +                                        slots = slots.toMutableList().also { it[index] = it[index].copy(voiceAssign = 1) }
-@@ -1965,5 +2152,21 @@
+@@ -1965,5 +2154,21 @@
 -                            Column(Modifier.weight(1f)) {
 -                                Text("MUTE RECEIVE", color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 -                                Box {
@@ -583,7 +585,7 @@
 +                                                })
 +                                            }
 +                                        }
-@@ -1971,7 +2174,15 @@
+@@ -1971,7 +2176,15 @@
 -                                    DropdownMenu(expanded = receiveExpanded, onDismissRequest = { receiveExpanded = false }) {
 -                                        (0..9).forEach { group ->
 -                                            DropdownMenuItem(text = { Text(if (group == 0) "OFF" else "GROUP $group") }, onClick = {
@@ -606,20 +608,20 @@
 +                                                    status = "PAD ${selected + 1}  •  MUTE RECEIVE ${if (group == 0) "OFF" else group}"
 +                                                })
 +                                            }
-@@ -1981,0 +2193,10 @@
+@@ -1981,0 +2195,10 @@
 +                            Text("उदाहरण: Pad A का SEND 1 और Pad B का RECEIVE 1 रखें। Pad A बजाने पर Pad B बंद होगा।", color = Grey, fontSize = 10.sp)
 +                        } else {
 +                            Divider(color = Grey.copy(alpha = 0.35f))
 +                            OutlinedButton(
-+                                onClick = { showSubscriptionDialog = true },
++                                onClick = { showSettings = false; showSubscriptionDialog = true },
 +                                modifier = Modifier.fillMaxWidth(),
 +                                border = BorderStroke(1.dp, Amber),
 +                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Amber)
 +                            ) { Text("ADVANCED PAD CONTROLS  🔒", fontWeight = FontWeight.Bold) }
 +                            Text("Pan, Reverse, Tempo Sync, Pitch, Voice Assign और Mute Group Advanced License में मिलेंगे।", color = Grey, fontSize = 10.sp)
-@@ -1983 +2203,0 @@
+@@ -1983 +2205,0 @@
 -                        Text("उदाहरण: Pad A का SEND 1 और Pad B का RECEIVE 1 रखें। Pad A बजाने पर Pad B बंद होगा।", color = Grey, fontSize = 10.sp)
-@@ -1988,4 +2208,8 @@
+@@ -1988,4 +2210,8 @@
 -                        Text("PITCH  ${((pad.pitch - 1f) * 12).toInt()} semitones")
 -                        Slider(value = pad.pitch, onValueChange = { value ->
 -                            slots = slots.toMutableList().also { it[index] = it[index].copy(pitch = value) }
@@ -630,7 +632,7 @@
 +                                slots = slots.toMutableList().also { it[index] = it[index].copy(pitch = value) }
 +                            }, valueRange = 0.5f..2f)
 +                        } else {
-+                            Text("PITCH  🔒 ADVANCED", color = Grey, fontSize = 11.sp, modifier = Modifier.clickable { showSubscriptionDialog = true })
++                            Text("PITCH  🔒 ADVANCED", color = Grey, fontSize = 11.sp, modifier = Modifier.clickable { showSettings = false; showSubscriptionDialog = true })
 +                        }
 --- a/src/app/build.gradle.kts
 +++ b/src/app/build.gradle.kts
