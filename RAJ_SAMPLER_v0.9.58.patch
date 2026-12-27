@@ -688,7 +688,7 @@ index 833aeda..adb5ac2 100644
                                      showSubscriptionDialog = true
                                  } else if (!isPadLocked) {
                                      selected = local
-@@ -2084,11 +2084,11 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+@@ -2084,10 +2084,10 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
                                  Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                      group.forEach { item ->
                                          ModeButton(
