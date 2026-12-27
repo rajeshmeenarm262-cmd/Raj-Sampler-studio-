@@ -35,6 +35,7 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -q RAJ_SAMPLER_v0.9.56_Source.zip -d extracted
+          patch --batch --forward -p1 -d extracted < RAJ_SAMPLER_v0.9.58.patch
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$PROJECT_FILE" ]; then echo "Gradle settings file not found"; exit 1; fi
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
