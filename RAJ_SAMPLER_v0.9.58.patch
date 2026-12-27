@@ -671,7 +671,7 @@ diff --git a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/src/a
 index 833aeda..adb5ac2 100644
 --- a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
 +++ b/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
-@@ -888,7 +888,7 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+@@ -888,6 +888,6 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
      fun playPad(index: Int) {
          val pad = slots[index]
 -        if (!isAdvanced && pad.playbackMode != PlaybackMode.ONE_SHOT) {
@@ -688,7 +688,7 @@ index 833aeda..adb5ac2 100644
                                      showSubscriptionDialog = true
                                  } else if (!isPadLocked) {
                                      selected = local
-@@ -2084,10 +2084,10 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+@@ -2084,11 +2084,11 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
                                  Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                      group.forEach { item ->
                                          ModeButton(
