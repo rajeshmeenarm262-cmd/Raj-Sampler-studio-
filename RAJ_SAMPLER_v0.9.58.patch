@@ -652,3 +652,65 @@
 +- Advanced License activation remains device-bound and uses the existing signed License API and local cache.
 +- Existing active licenses continue to unlock all features; no Worker, database, license record, audio engine, sample storage, or backup/restore implementation changes.
 +- Existing samples and advanced pad settings are preserved while locked in Free Mode and become available again after valid license activation.
+diff --git a/src/app/build.gradle.kts b/src/app/build.gradle.kts
+index cb57306..8863c50 100644
+--- a/src/app/build.gradle.kts
++++ b/src/app/build.gradle.kts
+@@ -10,8 +10,8 @@ android {
+         applicationId = "com.rajesh.rajsampler"
+         minSdk = 23
+         targetSdk = 35
+-        versionCode = 73
+-        versionName = "0.9.58"
++        versionCode = 74
++        versionName = "0.9.59"
+     }
+     signingConfigs {
+         create("release") {
+diff --git a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+index 833aeda..adb5ac2 100644
+--- a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
++++ b/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+@@ -888,7 +888,7 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+     fun playPad(index: Int) {
+         val pad = slots[index]
+-        if (!isAdvanced && pad.playbackMode != PlaybackMode.ONE_SHOT) {
++        if (!isAdvanced && pad.playbackMode == PlaybackMode.HOLD) {
+             showSubscriptionDialog = true
+             return
+         }
+@@ -1297,7 +1297,7 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+                             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                             .pointerInput(index, slots, isPadLocked) {
+                             detectTapGestures(onPress = {
+-                                if (!isPadLocked && (!isAdvanced && pad.playbackMode != PlaybackMode.ONE_SHOT)) {
++                                if (!isPadLocked && (!isAdvanced && pad.playbackMode == PlaybackMode.HOLD)) {
+                                     showSubscriptionDialog = true
+                                 } else if (!isPadLocked) {
+                                     selected = local
+@@ -2084,10 +2084,10 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                     group.forEach { item ->
+                                         ModeButton(
+-                                            if (!isAdvanced && item != PlaybackMode.ONE_SHOT) item.name.replace("_", " ") + " 🔒" else item.name.replace("_", " "),
++                                            if (!isAdvanced && item == PlaybackMode.HOLD) item.name.replace("_", " ") + " 🔒" else item.name.replace("_", " "),
+                                             pad.playbackMode == item, Modifier.weight(1f)
+                                         ) {
+-                                            if (!isAdvanced && item != PlaybackMode.ONE_SHOT) {
++                                            if (!isAdvanced && item == PlaybackMode.HOLD) {
+                                                 showSettings = false
+                                                 showSubscriptionDialog = true
+                                             } else {
+diff --git a/src/UPDATE_NOTES_v0.9.59.txt b/src/UPDATE_NOTES_v0.9.59.txt
+new file mode 100644
+index 0000000..91ad73b
+--- /dev/null
++++ b/src/UPDATE_NOTES_v0.9.59.txt
+@@ -0,0 +1,7 @@
++RAJ Sampler v0.9.59
++
++- Free Mode now allows PAD playback modes ONE SHOT, LOOP, and CUT.
++- HOLD remains an Advanced-only playback mode.
++- LOOP continues to repeat the selected pad sample; CUT retains its existing voice-cut behavior.
++- No changes to audio engine, sample storage, kit data, license API, Worker, database, or backup/restore implementation.
++- All other Free / Advanced access rules remain as in v0.9.58.
