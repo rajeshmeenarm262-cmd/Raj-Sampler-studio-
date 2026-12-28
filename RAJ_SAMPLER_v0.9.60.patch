@@ -1,7 +1,7 @@
-diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+diff --git a/src/app/build.gradle.kts b/src/app/build.gradle.kts
 index 8863c50..f0f0da2 100644
---- a/app/build.gradle.kts
-+++ b/app/build.gradle.kts
+--- a/src/app/build.gradle.kts
++++ b/src/app/build.gradle.kts
 @@ -10,8 +10,8 @@ android {
          applicationId = "com.rajesh.rajsampler"
          minSdk = 23
@@ -13,10 +13,10 @@ index 8863c50..f0f0da2 100644
      }
      signingConfigs {
          create("release") {
-diff --git a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+diff --git a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
 index adb5ac2..a607313 100644
---- a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
-+++ b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+--- a/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
++++ b/src/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
 @@ -77,14 +77,36 @@ import org.json.JSONObject
  import kotlinx.coroutines.delay
  import kotlin.math.sin
