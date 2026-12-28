@@ -63,7 +63,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RAJ-SAMPLER-v0.9.60-SOURCE
-          path: RAJ_SAMPLER_v0.9.59_Source.zip
+          path: RAJ_SAMPLER_v0.9.60_Source.zip
           retention-days: 90
       - name: Upload APKs
         uses: actions/upload-artifact@v4
