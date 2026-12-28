@@ -34,7 +34,7 @@ jobs:
       - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -q RAJ_SAMPLER_v0.9.56_Source.zip -d extracted
+          unzip -q RAJ_SAMPLER_v0.9.61_Source.zip -d extracted
           git apply --unsafe-paths --unidiff-zero --directory=extracted RAJ_SAMPLER_v0.9.58.patch
           git apply --unsafe-paths --unidiff-zero --directory=extracted RAJ_SAMPLER_v0.9.60.patch
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
