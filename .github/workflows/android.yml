@@ -59,7 +59,7 @@ jobs:
         run: |
           cd "$PROJECT_DIR"
           zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.60_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
-          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.60_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.60_Source.zip'
+          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.60_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.60_Source.zip"
       - name: Upload v0.9.60 Source Backup
         uses: actions/upload-artifact@v4
         with:
