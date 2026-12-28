@@ -34,7 +34,9 @@ jobs:
       - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -q RAJ_SAMPLER_v0.9.61_Source.zip -d extracted
+          unzip -q RAJ_SAMPLER_v0.9.62_Source.zip -d extracted
+          git apply --check RAJ_SAMPLER_v0.9.62.patch
+          git apply RAJ_SAMPLER_v0.9.62.patch
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$PROJECT_FILE" ]; then echo "Gradle settings file not found"; exit 1; fi
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
@@ -53,15 +55,15 @@ jobs:
           echo "RAJ_KEY_PASSWORD=$RAJ_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build APKs
         run: gradle -p "$PROJECT_DIR" assembleDebug assembleRelease
-      - name: Package v0.9.61 Source Backup
+      - name: Package v0.9.62 Source Backup
         run: |
           cd "$PROJECT_DIR"
           zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.61_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
           cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.61_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.61_Source.zip"
-      - name: Upload v0.9.61 Source Backup
+      - name: Upload v0.9.62 Source Backup
         uses: actions/upload-artifact@v4
         with:
-          name: RAJ-SAMPLER-v0.9.61-SOURCE
+          name: RAJ-SAMPLER-v0.9.62-SOURCE
           path: RAJ_SAMPLER_v0.9.61_Source.zip
           retention-days: 90
       - name: Upload APKs
