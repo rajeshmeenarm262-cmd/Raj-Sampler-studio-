@@ -45,7 +45,7 @@ jobs:
           main = root / "app/src/main/java/com/rajesh/rajsampler/MainActivity.kt"
           g = gradle.read_text()
           old_g = 'versionCode = 76\n        versionName = "0.9.61"'
-          new_g = 'versionCode = 77\\n        versionName = "0.9.62"'
+          new_g = 'versionCode = 77\n        versionName = "0.9.62"'
           if old_g not in g:
               raise SystemExit("Expected v0.9.61 version fields not found; stopping safely")
           gradle.write_text(g.replace(old_g, new_g, 1))
