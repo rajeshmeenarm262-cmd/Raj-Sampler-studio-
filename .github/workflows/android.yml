@@ -35,8 +35,6 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -q RAJ_SAMPLER_v0.9.61_Source.zip -d extracted
-          git apply --unsafe-paths --unidiff-zero --directory=extracted RAJ_SAMPLER_v0.9.58.patch
-          git apply --unsafe-paths --unidiff-zero --directory=extracted RAJ_SAMPLER_v0.9.60.patch
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$PROJECT_FILE" ]; then echo "Gradle settings file not found"; exit 1; fi
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
@@ -55,16 +53,16 @@ jobs:
           echo "RAJ_KEY_PASSWORD=$RAJ_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build APKs
         run: gradle -p "$PROJECT_DIR" assembleDebug assembleRelease
-      - name: Package v0.9.60 Source Backup
+      - name: Package v0.9.61 Source Backup
         run: |
           cd "$PROJECT_DIR"
-          zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.60_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
-          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.60_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.60_Source.zip"
-      - name: Upload v0.9.60 Source Backup
+          zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.61_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
+          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.61_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.61_Source.zip"
+      - name: Upload v0.9.61 Source Backup
         uses: actions/upload-artifact@v4
         with:
-          name: RAJ-SAMPLER-v0.9.60-SOURCE
-          path: RAJ_SAMPLER_v0.9.60_Source.zip
+          name: RAJ-SAMPLER-v0.9.61-SOURCE
+          path: RAJ_SAMPLER_v0.9.61_Source.zip
           retention-days: 90
       - name: Upload APKs
         uses: actions/upload-artifact@v4
@@ -73,8 +71,3 @@ jobs:
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/app-release.apk
-            
-
-# Re-run after correcting the v0.9.59 patch hunk counts.
-
-# Retry after correcting the final patch hunk count.
