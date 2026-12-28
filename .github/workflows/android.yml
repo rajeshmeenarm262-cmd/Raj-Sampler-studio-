@@ -34,37 +34,10 @@ jobs:
       - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -q RAJ_SAMPLER_v0.9.61_Source.zip -d extracted
+          unzip -q RAJ_SAMPLER_v0.9.63_Source.zip -d extracted
           PROJECT_FILE=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)
           if [ -z "$PROJECT_FILE" ]; then echo "Gradle settings file not found"; exit 1; fi
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          python3 - "$PROJECT_DIR" <<'PY'
-          import pathlib, sys
-          root = pathlib.Path(sys.argv[1])
-          gradle = root / "app/build.gradle.kts"
-          main = root / "app/src/main/java/com/rajesh/rajsampler/MainActivity.kt"
-          g = gradle.read_text()
-          old_g = 'versionCode = 76\n        versionName = "0.9.61"'
-          new_g = 'versionCode = 77\n        versionName = "0.9.62"'
-          if old_g not in g:
-              raise SystemExit("Expected v0.9.61 version fields not found; stopping safely")
-          gradle.write_text(g.replace(old_g, new_g, 1))
-          s = main.read_text()
-          replacements = [
-              ('Text("%02d".format(local + 1), color = if (chosen) Amber else White,',
-               'Text("%02d".format(local + 1), color = if (chosen) Color(0xFFFFC247) else Color(0xFFF4F6F8),'),
-              ('Text(pad.label, color = White, fontSize = 8.sp, lineHeight = 10.sp,',
-               'Text(pad.label, color = Color(0xFFF4F6F8), fontSize = 8.sp, lineHeight = 10.sp,'),
-              ('color = Cyan, fontSize = 7.sp, fontWeight = FontWeight.Bold',
-               'color = Color(0xFF54E8F5), fontSize = 7.sp, fontWeight = FontWeight.Bold')
-          ]
-          for old, new in replacements:
-              if s.count(old) != 1:
-                  raise SystemExit(f"Expected exactly one occurrence, found {s.count(old)}: {old}")
-              s = s.replace(old, new, 1)
-          main.write_text(s)
-          print("Applied only v0.9.62 version and performance-pad text color changes.")
-          PY
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - name: Prepare release signing key
         env:
@@ -80,16 +53,16 @@ jobs:
           echo "RAJ_KEY_PASSWORD=$RAJ_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build APKs
         run: gradle -p "$PROJECT_DIR" assembleDebug assembleRelease
-      - name: Package v0.9.62 Source Backup
+      - name: Package v0.9.63 Source Backup
         run: |
           cd "$PROJECT_DIR"
-          zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.62_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
-          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.62_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.62_Source.zip"
-      - name: Upload v0.9.62 Source Backup
+          zip -qr "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.63_Source.zip" . -x '*/build/*' '*/.gradle/*' '.gradle/*' '.kotlin/*' '*/.kotlin/*' '.git/*' '*/.git/*'
+          cp "$RUNNER_TEMP/RAJ_SAMPLER_v0.9.63_Source.zip" "$GITHUB_WORKSPACE/RAJ_SAMPLER_v0.9.63_Source.zip"
+      - name: Upload v0.9.63 Source Backup
         uses: actions/upload-artifact@v4
         with:
-          name: RAJ-SAMPLER-v0.9.62-SOURCE
-          path: RAJ_SAMPLER_v0.9.62_Source.zip
+          name: RAJ-SAMPLER-v0.9.63-SOURCE
+          path: RAJ_SAMPLER_v0.9.63_Source.zip
           retention-days: 90
       - name: Upload APKs
         uses: actions/upload-artifact@v4
