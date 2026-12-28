@@ -1,0 +1,39 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 0000000..0000000 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -10,8 +10,8 @@
+         applicationId = "com.rajesh.rajsampler"
+         minSdk = 23
+         targetSdk = 35
+-        versionCode = 76
+-        versionName = "0.9.61"
++        versionCode = 77
++        versionName = "0.9.62"
+     }
+     signingConfigs {
+         create("release") {
+diff --git a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+index 0000000..0000000 100644
+--- a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
++++ b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+@@ -1377,10 +1377,10 @@
+                                     .background(if (isPlaying && ledOn) Color(0xFF39F5FF) else Color(0xFF26313A), CircleShape)
+                                 )
+                             }
+-                            Text("%02d".format(local + 1), color = if (chosen) Amber else White,
++                            Text("%02d".format(local + 1), color = if (chosen) Color(0xFFFFC247) else Color(0xFFF4F6F8),
+                                 fontSize = if (isLandscape) 18.sp else 21.sp, lineHeight = if (isLandscape) 19.sp else 22.sp,
+                                 fontWeight = FontWeight.Black, maxLines = 1)
+-                            Text(pad.label, color = White, fontSize = 8.sp, lineHeight = 10.sp,
++                            Text(pad.label, color = Color(0xFFF4F6F8), fontSize = 8.sp, lineHeight = 10.sp,
+                                 fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                             if (pad.muteSend != 0 || pad.muteReceive != 0) {
+                                 Text(
+@@ -1388,7 +1388,7 @@
+                                         if (pad.muteReceive != 0) "R${pad.muteReceive}" else null
+                                     ).joinToString("  "),
+-                                    color = Cyan, fontSize = 7.sp, fontWeight = FontWeight.Bold
++                                    color = Color(0xFF54E8F5), fontSize = 7.sp, fontWeight = FontWeight.Bold
+                                 )
+                             }
