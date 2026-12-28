@@ -1,0 +1,112 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 8863c50..f0f0da2 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -10,8 +10,8 @@ android {
+         applicationId = "com.rajesh.rajsampler"
+         minSdk = 23
+         targetSdk = 35
+-        versionCode = 74
+-        versionName = "0.9.59"
++        versionCode = 75
++        versionName = "0.9.60"
+     }
+     signingConfigs {
+         create("release") {
+diff --git a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+index adb5ac2..a607313 100644
+--- a/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
++++ b/app/src/main/java/com/rajesh/rajsampler/MainActivity.kt
+@@ -77,14 +77,36 @@ import org.json.JSONObject
+ import kotlinx.coroutines.delay
+ import kotlin.math.sin
+ 
+-private val Bg = Color(0xFF090D12)
+-private val Metal = Color(0xFF303943)
+-private val Panel = Color(0xFF151C25)
+-private val Panel2 = Color(0xFF202A35)
+-private val Cyan = Color(0xFF20DFFF)
+-private val Amber = Color(0xFFFFB52E)
+-private val White = Color(0xFFF4F6F8)
+-private val Grey = Color(0xFF9CA8B4)
++private var Bg by mutableStateOf(Color(0xFF090D12))
++private var Metal by mutableStateOf(Color(0xFF303943))
++private var Panel by mutableStateOf(Color(0xFF151C25))
++private var Panel2 by mutableStateOf(Color(0xFF202A35))
++private var Cyan by mutableStateOf(Color(0xFF20DFFF))
++private var Amber by mutableStateOf(Color(0xFFFFB52E))
++private var White by mutableStateOf(Color(0xFFF4F6F8))
++private var Grey by mutableStateOf(Color(0xFF9CA8B4))
++
++private fun applyAppearanceTheme(light: Boolean) {
++    if (light) {
++        Bg = Color(0xFFF3F5F7)
++        Metal = Color(0xFFD8DEE5)
++        Panel = Color(0xFFFFFFFF)
++        Panel2 = Color(0xFFE8EDF2)
++        Cyan = Color(0xFF007C91)
++        Amber = Color(0xFF9A5A00)
++        White = Color(0xFF15191E)
++        Grey = Color(0xFF4D5965)
++    } else {
++        Bg = Color(0xFF090D12)
++        Metal = Color(0xFF303943)
++        Panel = Color(0xFF151C25)
++        Panel2 = Color(0xFF202A35)
++        Cyan = Color(0xFF20DFFF)
++        Amber = Color(0xFFFFB52E)
++        White = Color(0xFFF4F6F8)
++        Grey = Color(0xFF9CA8B4)
++    }
++}
+ private val PadColors = listOf(
+     Color(0xFFE32636), Color(0xFFFF941F), Color(0xFFFFC928),
+     Color(0xFF18C95A), Color(0xFF00BFD8), Color(0xFF1768F5),
+@@ -746,6 +768,9 @@ private class SamplerAudioEngine(private val context: Context) {
+ @Composable
+ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActivated: () -> Unit) {
+     val pool = remember { SamplerAudioEngine(context) }
++    val appearancePrefs = remember { context.getSharedPreferences("raj_sampler_appearance", Context.MODE_PRIVATE) }
++    var selectedTheme by remember { mutableStateOf(appearancePrefs.getString("theme", "DARK") ?: "DARK") }
++    SideEffect { applyAppearanceTheme(selectedTheme == "LIGHT") }
+     var bank by remember { mutableIntStateOf(0) }
+     var selected by remember { mutableIntStateOf(0) }
+     var bpm by remember { mutableIntStateOf(120) }
+@@ -1089,9 +1114,12 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+         }
+     }
+ 
+-    MaterialTheme(colorScheme = darkColorScheme(
++    MaterialTheme(colorScheme = if (selectedTheme == "LIGHT") lightColorScheme(
+         background = Bg, surface = Panel, primary = Amber,
+-        onBackground = White, onSurface = White
++        onBackground = White, onSurface = White, secondary = Cyan
++    ) else darkColorScheme(
++        background = Bg, surface = Panel, primary = Amber,
++        onBackground = White, onSurface = White, secondary = Cyan
+     )) {
+         BoxWithConstraints(Modifier.fillMaxSize()) {
+             val isLandscape = maxWidth > maxHeight
+@@ -1796,6 +1824,22 @@ private fun RajSamplerApp(context: Context, isAdvanced: Boolean, onLicenseActiva
+                 title = { Text("SAMPLER SETTINGS", color = Amber, fontWeight = FontWeight.Black) },
+                 text = {
+                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                        Text("APPEARANCE / THEME", color = Cyan, fontWeight = FontWeight.Bold)
++                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                            OutlinedButton(
++                                onClick = { selectedTheme = "DARK"; appearancePrefs.edit().putString("theme", "DARK").apply(); applyAppearanceTheme(false) },
++                                modifier = Modifier.weight(1f),
++                                border = BorderStroke(if (selectedTheme == "DARK") 2.dp else 1.dp, if (selectedTheme == "DARK") Amber else Grey),
++                                colors = ButtonDefaults.outlinedButtonColors(contentColor = White)
++                            ) { Text("DARK PREMIUM", fontWeight = FontWeight.Bold) }
++                            OutlinedButton(
++                                onClick = { selectedTheme = "LIGHT"; appearancePrefs.edit().putString("theme", "LIGHT").apply(); applyAppearanceTheme(true) },
++                                modifier = Modifier.weight(1f),
++                                border = BorderStroke(if (selectedTheme == "LIGHT") 2.dp else 1.dp, if (selectedTheme == "LIGHT") Amber else Grey),
++                                colors = ButtonDefaults.outlinedButtonColors(contentColor = White)
++                            ) { Text("LIGHT PREMIUM", fontWeight = FontWeight.Bold) }
++                        }
++                        Divider(color = Grey.copy(alpha = 0.35f))
+                         Text("GLOBAL HARDWARE CONTROLS", color = Cyan, fontWeight = FontWeight.Bold)
+                         Surface(
+                             color = Metal,
